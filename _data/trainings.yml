@@ -285,22 +285,6 @@ courses:
     url: "https://www.arc42.de/info-adoc/"
     trainers: ["Peter Hruschka", "Gernot Starke"]
     dates:
-      - id: adoc-jun-2027
-        code: "27-06 ADOC"
-        start: "2027-06-02"
-        end: "2027-06-03"
-        city: "Mannheim"
-        country: "DE"
-        language: de
-        format: public
-        trainers: ["Dr. Gernot Starke"]
-        price:
-          amount: 1500
-          currency: EUR
-          alumni: 1350
-        url: "https://trainings.arc42.org/#adoc-jun-2027"
-        status: open
-
       - id: adoc-oct-2027
         code: "27-10 ADOC-EN"
         start: "2027-10-12"
