@@ -468,6 +468,37 @@ func (t *Turso) SummarySent(ctx context.Context, week string, at, from, to time.
 	return err
 }
 
+// Counts is one aggregate statement over the registrations table and names
+// no record column: the status page needs numbers, and personal data must
+// not travel for them. SUM over no rows is NULL, which reads as 0.
+func (t *Turso) Counts(ctx context.Context) (Counts, error) {
+	r, err := t.run(ctx, stmt(`SELECT sum(status = 'pending'),
+		sum(status = 'confirmed' AND reported_at IS NULL),
+		sum(status = 'dropped'),
+		sum(bounced_at IS NOT NULL),
+		sum(status = 'confirmed' AND sheet_at IS NULL)
+		FROM registrations`))
+	if err != nil {
+		return Counts{}, err
+	}
+	if len(r.Rows) == 0 || len(r.Rows[0]) != 5 {
+		return Counts{}, errors.New("turso: counts: unexpected result")
+	}
+	v := r.Rows[0]
+	n := func(a arg) int { i, _ := strconv.Atoi(a.Value); return i } // NULL has no value: 0
+	return Counts{Pending: n(v[0]), ConfirmedUnreported: n(v[1]), Dropped: n(v[2]),
+		Bounced: n(v[3]), SheetPending: n(v[4])}, nil
+}
+
+func (t *Turso) LastSent(ctx context.Context) (SentSummary, bool, error) {
+	r, err := t.run(ctx, stmt("SELECT sent_at, rows FROM summaries WHERE sent_at IS NOT NULL ORDER BY sent_at DESC LIMIT 1"))
+	if err != nil || len(r.Rows) == 0 || len(r.Rows[0]) < 2 {
+		return SentSummary{}, false, err
+	}
+	rows, _ := strconv.Atoi(r.Rows[0][1].Value) // NULL in a row sent before the column: 0
+	return SentSummary{SentAt: unix(r.Rows[0][0]), Rows: rows}, true, nil
+}
+
 func flag(b bool) arg {
 	if b {
 		return integer(1)

@@ -40,6 +40,12 @@ type Server struct {
 	// the fixture's dates change sides as real time passes and the suite
 	// quietly starts testing something else.
 	now func() time.Time
+	// The registration service's /status, read by the System page. A client
+	// of its own rather than http.DefaultClient: the probe's deadline comes
+	// from the request context, and nothing else in the app should share it.
+	statusClient *http.Client
+	regURL       string
+	statusToken  string
 }
 
 // pages lists the page templates that need their own template.Template, since
@@ -51,7 +57,7 @@ var pages = []string{
 	"list.gohtml", "dateform.gohtml", "login.gohtml", "denied.gohtml", "error.gohtml",
 	"propose.gohtml", "conflict.gohtml", "published.gohtml",
 	"courselist.gohtml", "courseform.gohtml", "confirmdelete.gohtml",
-	"confirmremovecourse.gohtml",
+	"confirmremovecourse.gohtml", "system.gohtml",
 }
 
 func NewServer(cfg config.Config, apiBase, publicURL string) (*Server, error) {
@@ -88,6 +94,10 @@ func NewServer(cfg config.Config, apiBase, publicURL string) (*Server, error) {
 		apiBase: apiBase,
 		set:     set,
 		now:     time.Now,
+
+		statusClient: &http.Client{},
+		regURL:       cfg.RegistrationURL,
+		statusToken:  cfg.StatusToken,
 	}, nil
 }
 
@@ -120,6 +130,7 @@ func (s *Server) Routes() http.Handler {
 	mux.Handle("POST /propose", s.authed(s.handleProposeSubmit))
 	mux.Handle("POST /discard", s.authed(s.handleDiscard))
 	mux.Handle("GET /keepalive", s.authed(s.handleKeepalive))
+	mux.Handle("GET /system", s.authed(s.handleSystem))
 	return mux
 }
 

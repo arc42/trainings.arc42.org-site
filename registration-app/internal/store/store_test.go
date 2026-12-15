@@ -261,6 +261,104 @@ func TestMemoryStore(t *testing.T) {
 	contract(t, NewMemory(), "R-MEM01")
 }
 
+func TestMemoryCountsAndLastSent(t *testing.T) {
+	ctx := context.Background()
+	s := NewMemory()
+	if c, err := s.Counts(ctx); err != nil || c != (Counts{}) {
+		t.Fatalf("empty store: %+v %v", c, err)
+	}
+	if _, ok, err := s.LastSent(ctx); err != nil || ok {
+		t.Fatalf("empty store LastSent: ok=%v err=%v", ok, err)
+	}
+	save := func(id, status string, r Record) {
+		r.Reg.ID, r.Status = id, status
+		if err := s.Save(ctx, r); err != nil {
+			t.Fatal(err)
+		}
+	}
+	save("R-PEND1", StatusPending, Record{})
+	save("R-CONF1", StatusConfirmed, Record{})
+	save("R-CONF2", StatusConfirmed, Record{SheetAt: t0, ReportedAt: t0})
+	save("R-DROP1", StatusDropped, Record{})
+	if err := s.Bounced(ctx, "R-PEND1", t0, "hard bounce"); err != nil {
+		t.Fatal(err)
+	}
+	want := Counts{Pending: 1, ConfirmedUnreported: 1, Dropped: 1, Bounced: 1, SheetPending: 1}
+	if c, err := s.Counts(ctx); err != nil || c != want {
+		t.Errorf("Counts = %+v %v, want %+v", c, err, want)
+	}
+
+	at := t0.Add(time.Hour)
+	if ok, err := s.Claim(ctx, "w1", t0, t0.Add(-time.Hour)); err != nil || !ok {
+		t.Fatalf("claim: %v %v", ok, err)
+	}
+	if _, ok, _ := s.LastSent(ctx); ok {
+		t.Error("a claimed, unsent summary counts as sent")
+	}
+	if err := s.SummarySent(ctx, "w1", at, t0, at, 7); err != nil {
+		t.Fatal(err)
+	}
+	if got, ok, err := s.LastSent(ctx); err != nil || !ok || !got.SentAt.Equal(at) || got.Rows != 7 {
+		t.Errorf("LastSent = %+v %v %v, want sent at %v with 7 rows", got, ok, err, at)
+	}
+}
+
+// Counts must be one aggregate SELECT that names no record column, so no
+// personal data travels for the status page. A sum over no rows is NULL.
+func TestTursoCountsAreOneAggregateStatement(t *testing.T) {
+	var sqls []string
+	result := `[{"type":"integer","value":"2"},{"type":"integer","value":"3"},{"type":"integer","value":"1"},{"type":"null"},{"type":"integer","value":"4"}]`
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			Requests []struct {
+				Type string
+				Stmt struct{ SQL string }
+			}
+		}
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		var results []string
+		for _, req := range body.Requests {
+			rows := ""
+			switch {
+			case req.Type != "execute":
+				results = append(results, `{"type":"ok","response":{"type":"close"}}`)
+				continue
+			case strings.Contains(req.Stmt.SQL, "pragma_table_info"):
+				for i, c := range strings.Split(regColumns, ",") {
+					if i > 0 {
+						rows += ","
+					}
+					rows += `[{"type":"text","value":"` + strings.TrimSpace(c) + `"}]`
+				}
+			case strings.HasPrefix(req.Stmt.SQL, "SELECT sum("):
+				sqls = append(sqls, req.Stmt.SQL)
+				rows = result
+			}
+			results = append(results, `{"type":"ok","response":{"type":"execute","result":{"rows":[`+rows+`],"affected_row_count":0}}}`)
+		}
+		_, _ = w.Write([]byte(`{"results":[` + strings.Join(results, ",") + `]}`))
+	}))
+	defer srv.Close()
+	s, _ := NewTurso("libsql://x", "tok", srv.Client())
+	s.base = srv.URL
+
+	c, err := s.Counts(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := (Counts{Pending: 2, ConfirmedUnreported: 3, Dropped: 1, Bounced: 0, SheetPending: 4}); c != want {
+		t.Errorf("Counts = %+v, want %+v", c, want)
+	}
+	if len(sqls) != 1 {
+		t.Fatalf("%d aggregate statements, want 1", len(sqls))
+	}
+	for _, col := range []string{"last_name", "first_name", "email", "p_last", "billing", "comments", "company"} {
+		if strings.Contains(sqls[0], col) {
+			t.Errorf("Counts reads %q: %s", col, sqls[0])
+		}
+	}
+}
+
 // Runs the contract against a real Turso database when TURSO_DATABASE_URL and
 // TURSO_AUTH_TOKEN are set. Skipped in CI.
 func TestTursoAgainstTheRealDatabase(t *testing.T) {

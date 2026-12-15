@@ -838,3 +838,14 @@ table.report-fields tbody tr:last-child td { border-bottom: none; }
 .derived { margin: 0; font-weight: 600; }
 .derived output { font-family: var(--mono, ui-monospace, monospace); font-weight: 400; }
 .derived .hint { display: block; }
+
+/* ---- System page ------------------------------------------------------------
+   The read-only status page. Its records hold commit subjects, which wrap
+   badly inside the 60ch a confirmation record uses. */
+section.system dl.record { max-width: 90ch; }
+section.system h2 { margin-bottom: 0.5rem; }
+ul.commits { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.2rem; }
+ul.commits small { color: var(--ink-muted); margin-left: 0.35rem; } /* 5.02:1 on --surface-1 */
+/* A probe that failed. Text, not colour alone, says so ("not reachable",
+   "GitHub did not answer"); the colour only makes it findable. */
+.probe-error { color: var(--danger); } /* 5.53:1 on --paper, 4.96:1 on --surface-1 */

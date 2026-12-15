@@ -27,6 +27,7 @@ func TestDumpPreview(t *testing.T) {
 		"courses.html":     "/courses",
 		"confirm.html":     "/dates/msa-a/delete",
 		"list.html":        "/",
+		"system.html":      "/system",
 	} {
 		rec := httptest.NewRecorder()
 		s.Routes().ServeHTTP(rec, signedIn(t, s, http.MethodGet, target, nil))

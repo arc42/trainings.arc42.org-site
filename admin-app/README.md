@@ -146,6 +146,7 @@ below.
 | `GET /propose`, `POST /propose` | The change report and publish screen, and the publish itself |
 | `POST /discard` | Throw the draft away |
 | `GET /keepalive` | The draft bar's 60-second htmx ping |
+| `GET /system` | Read-only status of both apps: what runs, whether main has newer changes for it, the last five commits per app (GitHub, with your token), and the registration service's own `/status` (build, Turso, registration counts, course feed). Every outside call has a 3-second limit; each check that fails or times out shows its own failure on the page, never as an error page |
 
 Everything except `/healthz`, `/static/*` and `/auth/*` goes through one wrapper that
 requires a valid session and builds a GitHub client **from the signed-in user's
@@ -196,7 +197,7 @@ Every target below is run from the **repository root**, not from this directory:
 | `make fly-status` | The app, its machines and their health checks (`stopped` is the normal resting state) |
 | `make fly-logs` | Tail production logs |
 | `make fly-releases` | What has actually been deployed, newest first |
-| `make fly-secrets` | The *names* of the three fly secrets; values are never readable, by design |
+| `make fly-secrets` | The *names* of the fly secrets; values are never readable, by design |
 
 ### The offline demo
 
@@ -259,13 +260,19 @@ same button costs nothing.
 Configuration lives in two places, both in production (the demo supplies its own
 obviously-fake values and needs none of this). Non-secrets
 (`GITHUB_REPO`, `ENVIRONMENT`, `PUBLIC_URL`) are in [`fly.toml`](fly.toml) and
-are reviewable. The three secrets are set once with `flyctl secrets set … -a
+are reviewable; `REGISTRATION_URL`, the registration service's origin for the
+System page, defaults to `https://register.arc42.org` and needs setting only to
+point the page elsewhere. The secrets are set once with `flyctl secrets set … -a
 arc42-trainings-admin` and never appear in the repository:
 
 | Secret | Meaning |
 | --- | --- |
 | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | The `arc42-trainings-admin-prod` GitHub OAuth app, which signs users in |
 | `SESSION_KEY` | 32+ random bytes encrypting the session cookie. Nobody issues this — generate it with `openssl rand -hex 32`. Replacing it signs everyone out; that is its only effect |
+| `STATUS_TOKEN` | Optional. The bearer token for the registration service's `GET /status`, the same value as the secret of that name on `arc42-registration` (`openssl rand -hex 32`, set in both apps). Without it the System page says "not configured" for the registration service and never asks it |
+
+The steps to turn the System page on, and why the order matters, are in the
+[registration service README](../registration-app/README.md#enabling-the-system-page).
 
 ### The Ruby cross-check
 

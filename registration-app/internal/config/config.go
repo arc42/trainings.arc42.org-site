@@ -50,6 +50,13 @@ type Config struct {
 	// not exist.
 	WebhookToken string
 
+	// StatusToken is the bearer token GET /status wants (STATUS_TOKEN, spec
+	// 2026-12-15). Unset: the route does not exist.
+	StatusToken string
+	// MachineID is fly's id of the machine answering (FLY_MACHINE_ID), so
+	// the status page can tell two machines during a deploy apart.
+	MachineID string
+
 	// SummaryNow sends a weekly summary at start, whatever the week
 	// (SUMMARY_NOW=1), so a test deployment can show one without waiting
 	// for Monday. Refused in production, where it would send one on every
@@ -83,6 +90,8 @@ func Load() (Config, error) {
 		SheetID:        os.Getenv("SHEET_ID"),
 		SheetTab:       env("SHEET_TAB", "Tabelle1"),
 		WebhookToken:   os.Getenv("BREVO_WEBHOOK_TOKEN"),
+		StatusToken:    os.Getenv("STATUS_TOKEN"),
+		MachineID:      os.Getenv("FLY_MACHINE_ID"),
 	}
 
 	key, err := base64.StdEncoding.DecodeString(os.Getenv("TOKEN_KEY"))
@@ -115,6 +124,10 @@ func Load() (Config, error) {
 		if strings.ContainsAny(a, "; ") || !strings.Contains(a, "@") {
 			return Config{}, fmt.Errorf("BACKOFFICE_TO: %q is not one address; separate several with commas", a)
 		}
+	}
+	// The status token alone guards internal counts and build info.
+	if c.StatusToken != "" && len(c.StatusToken) < 32 {
+		return Config{}, errors.New("STATUS_TOKEN is too short: use 32 random characters or more (openssl rand -hex 32)")
 	}
 	// The token is all that keeps strangers from marking registrations as
 	// undeliverable and writing rows into the back office's sheet.

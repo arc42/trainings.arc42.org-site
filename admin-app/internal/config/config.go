@@ -18,6 +18,12 @@ type Config struct {
 	// OAuth app's registered callback byte for byte, so it is configurable:
 	// a renamed fly app or a custom domain must not need a code change.
 	PublicURL string
+	// StatusToken is the bearer token for the registration service's /status.
+	// Optional: empty means the System page reports it as not configured.
+	StatusToken string
+	// RegistrationURL is the registration service's origin, without a
+	// trailing slash.
+	RegistrationURL string
 }
 
 // Load reads configuration from the environment, applying defaults and
@@ -44,6 +50,8 @@ func Load() (Config, error) {
 	// A trailing slash would build "…//auth/callback", which GitHub rejects as
 	// a redirect_uri mismatch — an error that reads as an app bug, not a typo.
 	c.PublicURL = strings.TrimRight(envOr("PUBLIC_URL", defaultPublic), "/")
+	c.StatusToken = os.Getenv("STATUS_TOKEN")
+	c.RegistrationURL = strings.TrimRight(envOr("REGISTRATION_URL", "https://register.arc42.org"), "/")
 	// Real GitHub OAuth credentials are long: client ids are 20 hex characters
 	// (classic) or ~22 starting "Ov23li" (current); secrets are 40 hex. A short
 	// value is always a placeholder, and letting one through is expensive — the

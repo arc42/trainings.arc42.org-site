@@ -251,7 +251,10 @@ reg-deploy: check-flyctl reg-check ## Deploy the registration service in the CUR
 		printf "==> Type 'deploy' to continue (or YES=1 make reg-deploy): "; \
 		read -r answer; [ "$$answer" = "deploy" ] || { printf "==> aborted\n"; exit 1; }; \
 	fi
-	cd $(REG_DIR) && flyctl deploy --remote-only -a $(REG_APP)
+	@# Same build args CI passes; "-dirty" marks uncommitted changes in $(REG_DIR)/.
+	cd $(REG_DIR) && flyctl deploy --remote-only -a $(REG_APP) \
+		--build-arg GIT_SHA="$$(git rev-parse HEAD)$$(git status --porcelain -- . | grep -q . && echo -dirty)" \
+		--build-arg BUILD_TIME="$$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 
 reg-status: check-flyctl ## Show the registration service's machines and health checks
 	cd $(REG_DIR) && flyctl status -a $(REG_APP)

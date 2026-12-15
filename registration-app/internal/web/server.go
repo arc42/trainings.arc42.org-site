@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"arc42-registration/internal/config"
+	"arc42-registration/internal/feed"
 	"arc42-registration/internal/intake"
 	"arc42-registration/internal/send"
 	"arc42-registration/internal/store"
@@ -68,6 +69,9 @@ type Deps struct {
 	// Summary is asked on every request whether the weekly summary is due
 	// (package summary). nil: no summaries, as in most handler tests.
 	Summary interface{ Kick() }
+	// FeedState reports the feed cache for /status (feed.Feed). nil: the
+	// feed section is empty. Separate from Feed, which answers lookups.
+	FeedState interface{ State() feed.State }
 	// Sheet takes a confirmed registration's rows (package sheet). nil: no
 	// sheet, as in test deployments and most handler tests.
 	Sheet Sheet
@@ -115,14 +119,24 @@ func (s *Server) Routes() http.Handler {
 	if s.d.Cfg.WebhookToken != "" {
 		mux.HandleFunc("POST /brevo/events", s.handleBrevoEvents)
 	}
-	if s.d.Summary == nil {
-		return mux
-	}
 	// Every request, /healthz included, is the summary's clock: there is no
 	// scheduler, and the Monday ping from cron-job.org is a plain GET
 	// /healthz (spec 2026-10-25, 7.1). Kick returns at once.
+	//
+	// /status is the exception and is answered before Kick: a status read
+	// that started the weekly summary would change what it reports (spec
+	// 2026-12-15). It is not in the mux, so a refused request, or no token
+	// configured, gets the mux's own 404 and the route's existence stays
+	// hidden.
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		s.d.Summary.Kick()
+		if r.Method == http.MethodGet && r.URL.Path == "/status" {
+			if s.statusAuthorized(r) {
+				s.handleStatus(w, r)
+				return
+			}
+		} else if s.d.Summary != nil {
+			s.d.Summary.Kick()
+		}
 		mux.ServeHTTP(w, r)
 	})
 }

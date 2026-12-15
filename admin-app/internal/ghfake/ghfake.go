@@ -25,8 +25,10 @@ import (
 	"html"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync"
+	"time"
 )
 
 // Proposal is one published editing session, as it reached the fake.
@@ -40,6 +42,14 @@ type Proposal struct {
 	URL     string
 }
 
+// FakeCommit is one entry of the commit list the fake serves for a path.
+type FakeCommit struct {
+	SHA     string
+	Message string
+	Date    time.Time
+	URL     string
+}
+
 type Options struct {
 	// Repo is "owner/name"; requests for any other repository 404, as GitHub's
 	// would. Defaults to "arc42/trainings.arc42.org-site".
@@ -50,6 +60,13 @@ type Options struct {
 	// Files is the repository content, keyed by path. The app reads
 	// _data/trainings.yml and api/trainings.schema.json.
 	Files map[string][]byte
+	// Commits is what GET /commits answers, keyed by the `path` query
+	// parameter (for example "admin-app/"). A path with no entry answers an
+	// empty list, as GitHub does for a path nothing ever touched.
+	Commits map[string][]FakeCommit
+	// CompareFiles are the file names GET /compare/{base}...{head} reports.
+	// Like GitHub's, they describe the whole range, never a single commit.
+	CompareFiles []string
 	// OnProposal is called when a pull request is opened, with everything the
 	// app sent. The demo uses it to save the proposed file and print the diff.
 	OnProposal func(Proposal)
@@ -202,6 +219,31 @@ func (f *Fake) repoAPI(w http.ResponseWriter, r *http.Request) {
 			"full_name":   f.opts.Repo,
 			"permissions": map[string]any{"push": f.opts.CanPush},
 		})
+
+	case rest == "/commits" && r.Method == http.MethodGet:
+		q := r.URL.Query()
+		list := f.opts.Commits[q.Get("path")]
+		if n, err := strconv.Atoi(q.Get("per_page")); err == nil && n >= 0 && n < len(list) {
+			list = list[:n]
+		}
+		out := make([]map[string]any, 0, len(list))
+		for _, c := range list {
+			out = append(out, map[string]any{
+				"sha": c.SHA, "html_url": c.URL,
+				"commit": map[string]any{
+					"message":   c.Message,
+					"committer": map[string]any{"date": c.Date.UTC().Format(time.RFC3339)},
+				},
+			})
+		}
+		writeJSON(w, http.StatusOK, out)
+
+	case strings.HasPrefix(rest, "/compare/") && r.Method == http.MethodGet:
+		files := make([]map[string]any, 0, len(f.opts.CompareFiles))
+		for _, name := range f.opts.CompareFiles {
+			files = append(files, map[string]any{"filename": name})
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"files": files})
 
 	case rest == "/git/ref/heads/main" && r.Method == http.MethodGet:
 		writeJSON(w, http.StatusOK, map[string]any{

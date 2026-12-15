@@ -153,3 +153,31 @@ func TestPublicURLDefaultsPerEnvironment(t *testing.T) {
 		}
 	})
 }
+
+func TestStatusSettings(t *testing.T) {
+	t.Setenv("GITHUB_CLIENT_ID", "Ov23liABCDEFGHIJKLMN")
+	t.Setenv("GITHUB_CLIENT_SECRET", "0123456789abcdef0123456789abcdef01234567")
+	t.Setenv("SESSION_KEY", "0123456789abcdef0123456789abcdef")
+	t.Setenv("STATUS_TOKEN", "")
+	t.Setenv("REGISTRATION_URL", "")
+	c, err := Load()
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if c.StatusToken != "" {
+		t.Errorf("StatusToken = %q, want empty (optional)", c.StatusToken)
+	}
+	if c.RegistrationURL != "https://register.arc42.org" {
+		t.Errorf("RegistrationURL = %q", c.RegistrationURL)
+	}
+
+	t.Setenv("STATUS_TOKEN", "tok")
+	t.Setenv("REGISTRATION_URL", "https://reg.example/")
+	c, err = Load()
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if c.StatusToken != "tok" || c.RegistrationURL != "https://reg.example" {
+		t.Errorf("got %q, %q", c.StatusToken, c.RegistrationURL)
+	}
+}

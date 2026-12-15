@@ -12,7 +12,7 @@
      has not established they may see any of it. */}}
 {{$nav := and .Login (not .Bare)}}
 <header class="masthead">{{if $nav}}<a class="brand" href="/"><img class="mascot" src="/static/mascot-small.png" alt="" width="48" height="51">arc42 trainings admin</a>{{else}}<span class="brand wordmark"><img class="mascot" src="/static/mascot-small.png" alt="" width="48" height="51">arc42 trainings admin</span>{{end}}
-{{if $nav}}<nav><a href="/">Dates</a> <a href="/courses">Courses</a>
+{{if $nav}}<nav><a href="/">Dates</a> <a href="/courses">Courses</a> <a href="/system">System</a>
 <span class="who">{{.Login}}</span>
 <form method="post" action="/auth/logout"><button class="link">Sign out</button></form></nav>{{end}}
 </header>
