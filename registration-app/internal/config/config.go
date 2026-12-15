@@ -127,7 +127,7 @@ func Load() (Config, error) {
 	}
 	// The status token alone guards internal counts and build info.
 	if c.StatusToken != "" && len(c.StatusToken) < 32 {
-		return Config{}, errors.New("STATUS_TOKEN is too short: use 32 random characters or more (openssl rand -hex 24)")
+		return Config{}, errors.New("STATUS_TOKEN is too short: use 32 random characters or more (openssl rand -hex 32)")
 	}
 	// The token is all that keeps strangers from marking registrations as
 	// undeliverable and writing rows into the back office's sheet.

@@ -71,10 +71,11 @@ flyctl secrets set STATUS_TOKEN="$TOKEN" -a arc42-registration
 flyctl secrets set STATUS_TOKEN="$TOKEN" -a arc42-trainings-admin
 ```
 
-Each `flyctl secrets set` restarts that app. Do the registration service
-first: until it holds the token, the admin page shows "not reachable: token
-rejected or /status not enabled", and without the admin-side secret it shows
-"not configured". Neither state affects registrations or editing. Merging to
+Each `flyctl secrets set` restarts that app. The order does not matter for
+safety. Setting the registration service's secret first avoids a message on
+the admin page in between: until it holds the token, the page shows "not
+reachable: registration status: 404: token rejected or /status not enabled",
+and without the admin-side secret it shows "not configured". Neither state affects registrations or editing. Merging to
 `main` deploys both apps through CI, so setting the secrets is the only manual
 step. Rotating the token is the same two commands with a new value.
 

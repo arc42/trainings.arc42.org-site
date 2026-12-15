@@ -59,6 +59,8 @@ func (c *Client) RecentCommits(ctx context.Context, path string, n int) ([]Commi
 // It answers yes or no only. GitHub's compare lists `files` for the whole
 // range and its commits[] carry no file list, so which commit touched what
 // cannot be recovered from this call.
+// GitHub's compare API lists at most 300 files, so a live build very far
+// behind main could read as up to date; accepted as a known limit for this repo.
 func (c *Client) Touches(ctx context.Context, base, head string, prefixes []string) (bool, error) {
 	var cmp struct {
 		Files []struct {

@@ -146,7 +146,7 @@ below.
 | `GET /propose`, `POST /propose` | The change report and publish screen, and the publish itself |
 | `POST /discard` | Throw the draft away |
 | `GET /keepalive` | The draft bar's 60-second htmx ping |
-| `GET /system` | Read-only status of both apps: what runs, whether main has newer changes for it, the last five commits per app (GitHub, with your token), and the registration service's own `/status` (build, Turso, registration counts, course feed). Every outside call has a 3-second limit; one that fails or times out shows as "not reachable" on the page, never as an error page |
+| `GET /system` | Read-only status of both apps: what runs, whether main has newer changes for it, the last five commits per app (GitHub, with your token), and the registration service's own `/status` (build, Turso, registration counts, course feed). Every outside call has a 3-second limit; each check that fails or times out shows its own failure on the page, never as an error page |
 
 Everything except `/healthz`, `/static/*` and `/auth/*` goes through one wrapper that
 requires a valid session and builds a GitHub client **from the signed-in user's
