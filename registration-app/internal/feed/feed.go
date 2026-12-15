@@ -143,11 +143,17 @@ func (f *Feed) Lookup(ctx context.Context, code string) (Entry, Result) {
 	if !ok {
 		return Entry{}, Unknown
 	}
-	today := now.In(berlin).Format("2006-01-02")
-	if (e.Status == "open" || e.Status == "waitlist") && e.End >= today {
-		return e, Bookable
+	return e, classify(e, now)
+}
+
+// classify is the one rule for "bookable": open or waitlist, and not past
+// (compared as a Berlin calendar day). Lookup and State both use it, so the
+// status page can never count a date that Lookup would refuse.
+func classify(e Entry, now time.Time) Result {
+	if (e.Status == "open" || e.Status == "waitlist") && e.End >= Day(now) {
+		return Bookable
 	}
-	return e, Closed
+	return Closed
 }
 
 func (f *Feed) fetch(ctx context.Context) (map[string]Entry, error) {
@@ -182,4 +188,25 @@ func (f *Feed) fetch(ctx context.Context) (map[string]Entry, error) {
 		return nil, fmt.Errorf("feed: no dates at all, refusing to treat every code as unknown")
 	}
 	return entries, nil
+}
+
+// State is a snapshot of the cache for the status endpoint.
+type State struct {
+	ReadAt   time.Time // when the feed was last read successfully; zero = not since start
+	Bookable int       // dates Lookup would accept right now
+}
+
+// State reports the cache as it is. It never fetches: a status check that
+// triggered a fetch would mask the outage it is there to show.
+func (f *Feed) State() State {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	st := State{ReadAt: f.fetchedAt}
+	now := f.now()
+	for _, e := range f.entries {
+		if classify(e, now) == Bookable {
+			st.Bookable++
+		}
+	}
+	return st
 }

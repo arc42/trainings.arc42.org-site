@@ -172,3 +172,42 @@ func TestPriceOn(t *testing.T) {
 		t.Errorf("Day = %s", got)
 	}
 }
+
+// The status page reads the cache without ever causing a fetch: a status
+// check that fetched would hide exactly the outage it is meant to show.
+func TestStateBeforeFirstRead(t *testing.T) {
+	var body atomic.Value
+	body.Store(sample)
+	var hits atomic.Int32
+	f := New(server(t, &body, &hits).URL, nil, at("2026-09-30T10:00:00Z"))
+	st := f.State()
+	if !st.ReadAt.IsZero() || st.Bookable != 0 {
+		t.Errorf("State() = %+v, want zero ReadAt and 0 bookable", st)
+	}
+	if hits.Load() != 0 {
+		t.Errorf("State() fetched the feed %d times, want 0", hits.Load())
+	}
+}
+
+func TestStateAfterLookup(t *testing.T) {
+	var body atomic.Value
+	body.Store(`{"courses":[{"id":"msa","title":"MSA","dates":[
+	 {"id":"a","code":"A","start":"2026-12-01","end":"2026-12-04","status":"open"},
+	 {"id":"b","code":"B","start":"2026-08-01","end":"2026-08-04","status":"open"},
+	 {"id":"c","code":"C","start":"2026-12-01","end":"2026-12-04","status":"cancelled"}
+	]}]}`)
+	var hits atomic.Int32
+	now := at("2026-09-30T10:00:00Z")
+	f := New(server(t, &body, &hits).URL, nil, now)
+	f.Lookup(context.Background(), "A")
+	st := f.State()
+	if !st.ReadAt.Equal(now()) {
+		t.Errorf("ReadAt = %v, want %v", st.ReadAt, now())
+	}
+	if st.Bookable != 1 {
+		t.Errorf("Bookable = %d, want 1", st.Bookable)
+	}
+	if hits.Load() != 1 {
+		t.Errorf("fetched %d times, want 1", hits.Load())
+	}
+}
