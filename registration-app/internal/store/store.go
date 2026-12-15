@@ -57,6 +57,22 @@ type Record struct {
 	BounceReason string // the event and the remote server's answer
 }
 
+// Counts are aggregates over the registrations table, for the status page:
+// numbers only, no record is loaded.
+type Counts struct {
+	Pending             int // status pending
+	ConfirmedUnreported int // confirmed, no summary has listed it yet
+	Dropped             int // status dropped
+	Bounced             int // the registrant mail bounced, whatever the status
+	SheetPending        int // confirmed, rows not yet in the back-office sheet
+}
+
+// SentSummary is the latest summary that went out.
+type SentSummary struct {
+	SentAt time.Time
+	Rows   int // registrations it listed
+}
+
 type Store interface {
 	// Confirm records id as confirmed. first is true only for the call that
 	// recorded it; every later call for the same id returns false.
@@ -117,6 +133,13 @@ type Store interface {
 	// SummarySent closes the claim: the summary covering from..to, with
 	// rows registrations, went out at at.
 	SummarySent(ctx context.Context, week string, at, from, to time.Time, rows int) error
+
+	// Counts returns the registration aggregates; no personal data leaves
+	// the store.
+	Counts(ctx context.Context) (Counts, error)
+	// LastSent returns the summary with the latest sent_at; ok is false
+	// before the first one.
+	LastSent(ctx context.Context) (s SentSummary, ok bool, err error)
 }
 
 // Memory keeps the state in the process. It forgets on every restart and
@@ -137,7 +160,10 @@ type memFailure struct {
 	at time.Time
 }
 
-type memSummary struct{ claimed, sent, from, to time.Time }
+type memSummary struct {
+	claimed, sent, from, to time.Time
+	rows                    int
+}
 
 func NewMemory() *Memory {
 	return &Memory{confirmed: map[string]time.Time{}, failures: map[string]memFailure{},
@@ -348,11 +374,49 @@ func (m *Memory) Release(_ context.Context, week string) error {
 	return nil
 }
 
-func (m *Memory) SummarySent(_ context.Context, week string, at, from, to time.Time, _ int) error {
+func (m *Memory) SummarySent(_ context.Context, week string, at, from, to time.Time, rows int) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	s := m.summaries[week]
-	s.sent, s.from, s.to = at, from, to
+	s.sent, s.from, s.to, s.rows = at, from, to, rows
 	m.summaries[week] = s
 	return nil
+}
+
+func (m *Memory) Counts(_ context.Context) (Counts, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var c Counts
+	for _, r := range m.regs {
+		switch r.Status {
+		case StatusPending:
+			c.Pending++
+		case StatusDropped:
+			c.Dropped++
+		case StatusConfirmed:
+			if r.ReportedAt.IsZero() {
+				c.ConfirmedUnreported++
+			}
+			if r.SheetAt.IsZero() {
+				c.SheetPending++
+			}
+		}
+		if !r.BouncedAt.IsZero() {
+			c.Bounced++
+		}
+	}
+	return c, nil
+}
+
+func (m *Memory) LastSent(_ context.Context) (SentSummary, bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var last SentSummary
+	ok := false
+	for _, s := range m.summaries {
+		if !s.sent.IsZero() && (!ok || s.sent.After(last.SentAt)) {
+			last, ok = SentSummary{SentAt: s.sent, Rows: s.rows}, true
+		}
+	}
+	return last, ok, nil
 }
