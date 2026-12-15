@@ -194,12 +194,18 @@ func (f *Feed) fetch(ctx context.Context) (map[string]Entry, error) {
 type State struct {
 	ReadAt   time.Time // when the feed was last read successfully; zero = not since start
 	Bookable int       // dates Lookup would accept right now
+	// Busy: a fetch holds the cache's lock, so nothing else is known. Lookup
+	// keeps the lock for the whole fetch, up to httpTimeout, and the status
+	// endpoint must answer at once rather than hang with the feed it reports.
+	Busy bool
 }
 
 // State reports the cache as it is. It never fetches: a status check that
 // triggered a fetch would mask the outage it is there to show.
 func (f *Feed) State() State {
-	f.mu.Lock()
+	if !f.mu.TryLock() {
+		return State{Busy: true}
+	}
 	defer f.mu.Unlock()
 	st := State{ReadAt: f.fetchedAt}
 	now := f.now()

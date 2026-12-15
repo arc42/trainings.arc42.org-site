@@ -34,6 +34,7 @@ flow diagram: [registration-flow.svg](../docs/registration-flow/registration-flo
 | `POST /correct` | corrects a mistyped address (at most 2 per registration, within 30 minutes) and sends the registrant mail, with a new code, to the corrected address |
 | `GET /healthz` | fly's health check, and the Monday ping that sends the weekly summary (below) |
 | `POST /brevo/events` | Brevo's delivery events: a mail that did not arrive (below). Exists only when `BREVO_WEBHOOK_TOKEN` is set |
+| `GET /status` | the admin app's System page reads this: build, store health and counts, feed cache, as JSON, no personal data. Needs `Authorization: Bearer <STATUS_TOKEN>`; without it, or when `STATUS_TOKEN` is unset, the route answers like any unknown path (404). Read-only, and unlike every other request it does not kick the weekly summary |
 
 ## Configuration
 
@@ -56,6 +57,8 @@ flow diagram: [registration-flow.svg](../docs/registration-flow/registration-flo
 | `SHEET_ID` | yes | the spreadsheet id from its URL (`/spreadsheets/d/<id>/edit`). Unset: no sheet, as in test deployments and `make reg-run` |
 | `SHEET_TAB` | no | the tab rows go to (default `Tabelle1`) |
 | `BREVO_WEBHOOK_TOKEN` | yes | the secret in the URL of Brevo's webhook, 32 characters or more (`openssl rand -hex 24`). Unset: no webhook route |
+| `STATUS_TOKEN` | yes | the bearer token for `GET /status`, 32 characters or more (`openssl rand -hex 24`); the admin app holds the same value. Unset: no status route |
+| `FLY_MACHINE_ID` | no | set by fly itself; shown on the status page |
 
 Outside `ENVIRONMENT=PRODUCTION` the service **refuses to start** unless
 `TEST_RECIPIENTS` is set (or `MAILER=log`), so a test deployment cannot mail

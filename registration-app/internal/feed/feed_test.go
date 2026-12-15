@@ -211,3 +211,24 @@ func TestStateAfterLookup(t *testing.T) {
 		t.Errorf("fetched %d times, want 1", hits.Load())
 	}
 }
+
+// While Lookup holds the lock for a fetch (up to the HTTP timeout), State must
+// answer at once and say so, or the status page would hang with the feed.
+func TestStateDoesNotWaitForAFetch(t *testing.T) {
+	f := New("http://unused.invalid", nil, at("2026-09-30T10:00:00Z"))
+	f.mu.Lock()
+	done := make(chan State, 1)
+	go func() { done <- f.State() }()
+	select {
+	case st := <-done:
+		if !st.Busy {
+			t.Errorf("State() = %+v while locked, want Busy", st)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("State() blocked while Lookup holds the lock")
+	}
+	f.mu.Unlock()
+	if st := f.State(); st.Busy {
+		t.Errorf("State() = %+v when idle, want not Busy", st)
+	}
+}

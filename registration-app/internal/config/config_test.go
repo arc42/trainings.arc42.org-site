@@ -20,6 +20,8 @@ func base(t *testing.T) {
 	t.Setenv("SHEET_ID", "")
 	t.Setenv("SHEET_TAB", "")
 	t.Setenv("BREVO_WEBHOOK_TOKEN", "")
+	t.Setenv("STATUS_TOKEN", "")
+	t.Setenv("FLY_MACHINE_ID", "")
 }
 
 func TestLoadAcceptsATestSetup(t *testing.T) {
@@ -107,13 +109,14 @@ func TestBrevoIsTheDefaultAndNeedsARealLookingKey(t *testing.T) {
 
 func TestLoadRejectsBadSettings(t *testing.T) {
 	cases := map[string][2]string{
-		"short token key":   {"TOKEN_KEY", "c2hvcnQ="},
-		"token key not b64": {"TOKEN_KEY", "!!!"},
-		"placeholder brevo": {"BREVO_API_KEY", "x"},
-		"unknown mailer":    {"MAILER", "smtp"},
-		"no back office":    {"BACKOFFICE_TO", ""},
-		"no public url":     {"PUBLIC_URL", ""},
-		"guessable webhook": {"BREVO_WEBHOOK_TOKEN", "secret"},
+		"short token key":        {"TOKEN_KEY", "c2hvcnQ="},
+		"token key not b64":      {"TOKEN_KEY", "!!!"},
+		"placeholder brevo":      {"BREVO_API_KEY", "x"},
+		"unknown mailer":         {"MAILER", "smtp"},
+		"no back office":         {"BACKOFFICE_TO", ""},
+		"no public url":          {"PUBLIC_URL", ""},
+		"guessable webhook":      {"BREVO_WEBHOOK_TOKEN", "secret"},
+		"guessable status token": {"STATUS_TOKEN", "secret"},
 	}
 	for name, kv := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -193,5 +196,18 @@ func TestSheetSettingsNeverStopTheService(t *testing.T) {
 	t.Setenv("GOOGLE_SA_KEY", `{"type":"service_account"}`)
 	if _, err := Load(); err != nil {
 		t.Errorf("GOOGLE_SA_KEY alone stopped the service: %v", err)
+	}
+}
+
+func TestLoadReadsStatusSettings(t *testing.T) {
+	base(t)
+	t.Setenv("STATUS_TOKEN", "0123456789abcdef0123456789abcdef")
+	t.Setenv("FLY_MACHINE_ID", "148e21")
+	c, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.StatusToken != "0123456789abcdef0123456789abcdef" || c.MachineID != "148e21" {
+		t.Errorf("StatusToken %q, MachineID %q", c.StatusToken, c.MachineID)
 	}
 }
