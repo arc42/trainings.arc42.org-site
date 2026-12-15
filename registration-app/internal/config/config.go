@@ -125,11 +125,12 @@ func Load() (Config, error) {
 			return Config{}, fmt.Errorf("BACKOFFICE_TO: %q is not one address; separate several with commas", a)
 		}
 	}
-	// The token is all that keeps strangers from marking registrations as
-	// undeliverable and writing rows into the back office's sheet.
+	// The status token alone guards internal counts and build info.
 	if c.StatusToken != "" && len(c.StatusToken) < 32 {
 		return Config{}, errors.New("STATUS_TOKEN is too short: use 32 random characters or more (openssl rand -hex 24)")
 	}
+	// The token is all that keeps strangers from marking registrations as
+	// undeliverable and writing rows into the back office's sheet.
 	if c.WebhookToken != "" && len(c.WebhookToken) < 32 {
 		return Config{}, errors.New("BREVO_WEBHOOK_TOKEN is too short: use 32 random characters or more (openssl rand -hex 24)")
 	}

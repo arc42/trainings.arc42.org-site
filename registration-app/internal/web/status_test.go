@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"arc42-registration/internal/feed"
-	"arc42-registration/internal/intake"
 	"arc42-registration/internal/store"
 )
 
@@ -217,7 +216,12 @@ func TestStatusCarriesNoPersonalData(t *testing.T) {
 	v.Set("Email", "zacharias.unique@example.org")
 	v.Set("Nachname", "Quuxenberger")
 	v.Set("Rechnungsadresse", "Zornstrasse 99, Hinterdupfingen")
-	e.post("/submit", v)
+	if rec := e.post("/submit", v); rec.Code >= 400 {
+		t.Fatalf("setup: submit = %d", rec.Code)
+	}
+	if c, err := e.store.Counts(context.Background()); err != nil || c.Pending != 1 {
+		t.Fatalf("setup: store counts = %+v, err %v; want the submitted registration pending", c, err)
+	}
 	rec := e.status("Bearer " + statusToken)
 	for _, secret := range []string{"zacharias", "Quuxenberger", "Zornstrasse", "Hinterdupfingen", "R-TEST1"} {
 		if strings.Contains(rec.Body.String(), secret) {
@@ -225,5 +229,3 @@ func TestStatusCarriesNoPersonalData(t *testing.T) {
 		}
 	}
 }
-
-var _ intake.Lookuper = fakeFeed{}
