@@ -1,0 +1,64 @@
+{{define "system.gohtml"}}{{template "layout" .}}{{end}}
+{{define "content"}}
+<h1>System</h1>
+<p class="lede">What runs where, and whether main has moved on since. Read-only:
+nothing on this page changes anything.</p>
+<p class="count">checked {{.Checked}}; reload the page to check again</p>
+{{$repo := .Repo}}
+{{range .Apps}}
+<section class="system">
+<h2>{{.App.Name}}</h2>
+<dl class="record">
+  <dt>Live</dt>
+  <dd>{{if .Live}}<a href="https://github.com/{{$repo}}/commit/{{.Live}}"><code>{{.LiveShort}}</code></a>{{if .LiveDirty}} plus uncommitted changes{{end}}{{if .Deployed}}, deployed {{.Deployed}}{{end}}{{else}}unknown{{end}}</dd>
+  <dt>Main</dt>
+  <dd>{{if .CompareURL}}<a href="{{.CompareURL}}">{{.Ahead}}</a>{{else}}{{.Ahead}}{{end}}{{with .AheadError}} <small class="probe-error">({{.}})</small>{{end}}</dd>
+  <dt>Recent</dt>
+  <dd>{{if .CommitsErr}}<span class="probe-error">GitHub did not answer: {{.CommitsErr}}</span>{{else if .Commits}}
+    <ul class="commits">{{range .Commits}}
+      <li><a href="{{.URL}}"><code>{{.Short}}</code></a> {{.Subject}} <small>{{.Date}}</small></li>{{end}}
+    </ul>{{else}}no commits touch <code>{{.App.Folder}}</code>{{end}}</dd>
+  <dt>fly</dt>
+  <dd><code>{{.App.FlyApp}}</code> <a href="https://fly.io/apps/{{.App.FlyApp}}">dashboard</a>
+    · <a href="https://github.com/{{$repo}}/actions/workflows/{{.App.WorkflowFile}}">Actions</a></dd>
+</dl>
+</section>
+{{end}}
+{{with .Status}}
+<section class="system">
+<h2>Registration service status</h2>
+{{if not .Configured}}
+<p>not configured: the admin app has no <code>STATUS_TOKEN</code>, so it does not ask
+the registration service.</p>
+{{else if .Error}}
+<p><span class="probe-error">not reachable</span>: {{.Error}}</p>
+{{else}}{{with .Report}}
+<dl class="record">
+  <dt>/status</dt>
+  <dd>answered in {{$.Status.TookMS}} ms{{with .Machine}} (machine <code>{{.}}</code>){{end}}</dd>
+  <dt>Turso (EU)</dt>
+  <dd>{{if .Store.OK}}reachable, {{.Store.LatencyMS}} ms (as seen by the registration service){{else}}<span class="probe-error">not reachable</span>{{with .Store.Error}}: {{.}}{{end}}{{end}}</dd>
+  {{with .Store.Counts}}
+  <dt>Registrations</dt>
+  <dd>{{.Pending}} waiting for confirmation, {{.ConfirmedUnreported}} confirmed and not
+    yet in a summary, {{.Dropped}} dropped, {{.Bounced}} bounced<br>
+    {{if .SheetPending}}sheet rows pending: {{.SheetPending}}{{else}}no back-office sheet configured{{end}}</dd>
+  {{end}}
+  <dt>Weekly summary</dt>
+  <dd>{{with .Store.LastSummary}}last sent {{$.Status.SummaryAt}}, {{.Rows}} row{{if ne .Rows 1}}s{{end}}{{else}}none sent yet{{end}}</dd>
+  <dt>Course feed</dt>
+  <dd>{{if .Feed.Busy}}the course list is being refreshed right now{{else if not .Feed.ReadAt}}not read since the machine started{{else}}last read {{$.Status.FeedReadAt}}, {{.Feed.Bookable}} bookable code{{if ne .Feed.Bookable 1}}s{{end}}{{end}}</dd>
+</dl>
+{{end}}{{end}}
+</section>
+<section class="system">
+<h2>Links</h2>
+<p><a href="https://fly.io/apps/arc42-trainings-admin">fly: admin app</a>
+· <a href="https://fly.io/apps/arc42-registration">fly: registration service</a>
+· <a href="https://app.turso.tech">Turso</a>
+· <a href="https://app.brevo.com">Brevo</a>
+· <a href="https://github.com/{{$repo}}/actions">GitHub Actions</a>{{with .Report.SheetID}}
+· <a href="https://docs.google.com/spreadsheets/d/{{.}}">back-office sheet</a>{{end}}</p>
+</section>
+{{end}}
+{{end}}
