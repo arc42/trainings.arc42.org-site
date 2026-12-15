@@ -57,8 +57,26 @@ flow diagram: [registration-flow.svg](../docs/registration-flow/registration-flo
 | `SHEET_ID` | yes | the spreadsheet id from its URL (`/spreadsheets/d/<id>/edit`). Unset: no sheet, as in test deployments and `make reg-run` |
 | `SHEET_TAB` | no | the tab rows go to (default `Tabelle1`) |
 | `BREVO_WEBHOOK_TOKEN` | yes | the secret in the URL of Brevo's webhook, 32 characters or more (`openssl rand -hex 24`). Unset: no webhook route |
-| `STATUS_TOKEN` | yes | the bearer token for `GET /status`, 32 characters or more (`openssl rand -hex 24`); the admin app holds the same value. Unset: no status route |
+| `STATUS_TOKEN` | yes | the bearer token for `GET /status`, 32 characters or more (`openssl rand -hex 32`); the admin app holds the same value. Unset: no status route |
 | `FLY_MACHINE_ID` | no | set by fly itself; shown on the status page |
+
+### Enabling the System page
+
+The admin app's System page reads `GET /status` with a shared token, so both
+apps need the same value. Generate it once and set it on both:
+
+```sh
+TOKEN=$(openssl rand -hex 32)
+flyctl secrets set STATUS_TOKEN="$TOKEN" -a arc42-registration
+flyctl secrets set STATUS_TOKEN="$TOKEN" -a arc42-trainings-admin
+```
+
+Each `flyctl secrets set` restarts that app. Do the registration service
+first: until it holds the token, the admin page shows "not reachable: token
+rejected or /status not enabled", and without the admin-side secret it shows
+"not configured". Neither state affects registrations or editing. Merging to
+`main` deploys both apps through CI, so setting the secrets is the only manual
+step. Rotating the token is the same two commands with a new value.
 
 Outside `ENVIRONMENT=PRODUCTION` the service **refuses to start** unless
 `TEST_RECIPIENTS` is set (or `MAILER=log`), so a test deployment cannot mail

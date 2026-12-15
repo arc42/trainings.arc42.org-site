@@ -271,6 +271,9 @@ arc42-trainings-admin` and never appear in the repository:
 | `SESSION_KEY` | 32+ random bytes encrypting the session cookie. Nobody issues this — generate it with `openssl rand -hex 32`. Replacing it signs everyone out; that is its only effect |
 | `STATUS_TOKEN` | Optional. The bearer token for the registration service's `GET /status`, the same value as the secret of that name on `arc42-registration` (`openssl rand -hex 32`, set in both apps). Without it the System page says "not configured" for the registration service and never asks it |
 
+The steps to turn the System page on, and why the order matters, are in the
+[registration service README](../registration-app/README.md#enabling-the-system-page).
+
 ### The Ruby cross-check
 
 The test suite includes an anti-drift check that shells out to
