@@ -161,10 +161,7 @@ func (s *Server) handleSystem(w http.ResponseWriter, r *http.Request, sess Sessi
 		}
 		rep, took, err := regstatus.Fetch(ctx, s.statusClient, s.regURL, s.statusToken)
 		if err != nil {
-			status.Error = err.Error()
-			if errors.Is(err, context.DeadlineExceeded) {
-				status.Error = "no answer within " + probeTimeout.String()
-			}
+			status.Error = probeError(err)
 			reg.Ahead = aheadUnknown
 			return
 		}
@@ -196,10 +193,20 @@ func (s *Server) handleSystem(w http.ResponseWriter, r *http.Request, sess Sessi
 	s.render(w, "system.gohtml", data)
 }
 
+// probeError is how a failed probe reads on the page. A timeout gets the same
+// wording whichever probe hit it, rather than a transport error that names the
+// request and buries the reason.
+func probeError(err error) string {
+	if errors.Is(err, context.DeadlineExceeded) {
+		return "no answer within " + probeTimeout.String()
+	}
+	return err.Error()
+}
+
 func (s *Server) fillCommits(ctx context.Context, client *gh.Client, v *appView) {
 	list, err := client.RecentCommits(ctx, v.App.Folder, recentCommits)
 	if err != nil {
-		v.CommitsErr = err.Error()
+		v.CommitsErr = probeError(err)
 		return
 	}
 	for _, c := range list {
@@ -219,7 +226,7 @@ func (s *Server) fillAhead(ctx context.Context, client *gh.Client, v *appView, l
 	yes, err := client.Touches(ctx, live, "main", []string{v.App.Folder, v.App.Workflow})
 	switch {
 	case err != nil:
-		v.Ahead, v.AheadError = aheadUnknown, err.Error()
+		v.Ahead, v.AheadError = aheadUnknown, probeError(err)
 	case yes:
 		v.Ahead = aheadYes
 		v.CompareURL = "https://github.com/" + s.cfg.GitHubRepo + "/compare/" + live + "...main"

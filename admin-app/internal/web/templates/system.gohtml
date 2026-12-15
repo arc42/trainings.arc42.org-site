@@ -44,8 +44,13 @@ the registration service.</p>
     yet in a summary, {{.Dropped}} dropped, {{.Bounced}} bounced<br>
     {{if .SheetPending}}sheet rows pending: {{.SheetPending}}{{else}}no back-office sheet configured{{end}}</dd>
   {{end}}
+  {{/* Only with a reachable store: the service sends no last_summary when it
+       cannot read one, and "none" would then be a false claim made exactly
+       when the page is used to diagnose an outage. */}}
+  {{if .Store.OK}}
   <dt>Weekly summary</dt>
-  <dd>{{with .Store.LastSummary}}last sent {{$.Status.SummaryAt}}, {{.Rows}} row{{if ne .Rows 1}}s{{end}}{{else}}none sent yet{{end}}</dd>
+  <dd>{{with .Store.LastSummary}}last sent {{$.Status.SummaryAt}}, {{.Rows}} row{{if ne .Rows 1}}s{{end}}{{else}}no summary on record{{end}}</dd>
+  {{end}}
   <dt>Course feed</dt>
   <dd>{{if .Feed.Busy}}the course list is being refreshed right now{{else if not .Feed.ReadAt}}not read since the machine started{{else}}last read {{$.Status.FeedReadAt}}, {{.Feed.Bookable}} bookable code{{if ne .Feed.Bookable 1}}s{{end}}{{end}}</dd>
 </dl>

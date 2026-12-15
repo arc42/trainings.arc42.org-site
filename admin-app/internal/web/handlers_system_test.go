@@ -268,3 +268,50 @@ func TestSystemPageNotConfigured(t *testing.T) {
 		t.Errorf("registration service was asked %d times without a token", n)
 	}
 }
+
+func TestSystemPageStoreDown(t *testing.T) {
+	fake := systemFake(t)
+	gh := httptest.NewServer(fake.Handler())
+	defer gh.Close()
+	var hits atomic.Int32
+	// What the service sends when Turso fails: no counts, no last_summary.
+	reg := regServer(t, `{"build":{"commit":"`+regLiveSHA+`","time":"2026-12-15T11:56:00Z"},
+"store":{"ok":false,"error":"turso: connection refused","latency_ms":0},
+"feed":{"read_at":"","bookable":0,"busy":false}}`, &hits)
+	defer reg.Close()
+	s := systemServer(t, gh.URL, reg.URL)
+
+	rec := getSystem(t, s)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status %d", rec.Code)
+	}
+	body := rec.Body.String()
+	mustContain(t, body, "not reachable", "turso: connection refused")
+	for _, bad := range []string{"Weekly summary", "none sent yet", "no summary on record"} {
+		if strings.Contains(body, bad) {
+			t.Errorf("store is down, yet the page says %q", bad)
+		}
+	}
+}
+
+func TestSystemPageGitHubTimeout(t *testing.T) {
+	fake := systemFake(t)
+	gh := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/commits") {
+			select {
+			case <-time.After(5 * time.Second):
+			case <-r.Context().Done():
+			}
+			return
+		}
+		fake.Handler().ServeHTTP(w, r)
+	}))
+	defer gh.Close()
+	var hits atomic.Int32
+	reg := regServer(t, statusJSON(regLiveSHA), &hits)
+	defer reg.Close()
+	s := systemServer(t, gh.URL, reg.URL)
+
+	rec := getSystem(t, s)
+	mustContain(t, rec.Body.String(), "GitHub did not answer: no answer within 3s")
+}
