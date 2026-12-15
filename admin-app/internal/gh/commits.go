@@ -65,7 +65,7 @@ func (c *Client) Touches(ctx context.Context, base, head string, prefixes []stri
 			Filename string `json:"filename"`
 		} `json:"files"`
 	}
-	if err := c.do(ctx, http.MethodGet, c.repoPath("/compare/"+base+"..."+head), nil, &cmp); err != nil {
+	if err := c.do(ctx, http.MethodGet, c.repoPath("/compare/"+url.PathEscape(base)+"..."+url.PathEscape(head)), nil, &cmp); err != nil {
 		return false, err
 	}
 	for _, f := range cmp.Files {

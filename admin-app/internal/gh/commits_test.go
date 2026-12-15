@@ -10,8 +10,6 @@ import (
 	"arc42-trainings-admin/internal/ghfake"
 )
 
-const testRepo = "arc42/trainings.arc42.org-site"
-
 func fakeClient(t *testing.T, o ghfake.Options) (*Client, *http.Request) {
 	t.Helper()
 	var last http.Request
@@ -86,5 +84,20 @@ func TestTouchesError(t *testing.T) {
 	c := New(srv.URL, "arc42", "trainings.arc42.org-site", "tok")
 	if _, err := c.Touches(context.Background(), "a", "b", []string{"admin-app/"}); err == nil {
 		t.Error("Touches on a 404 returned no error")
+	}
+}
+
+func TestTouchesEscapesRefs(t *testing.T) {
+	c, last := fakeClient(t, ghfake.Options{CompareFiles: []string{"admin-app/x.go"}})
+	got, err := c.Touches(context.Background(), "feature/a b", "x?y#z%", []string{"admin-app/"})
+	if err != nil || !got {
+		t.Fatalf("Touches = %v, %v", got, err)
+	}
+	want := "/repos/arc42/trainings.arc42.org-site/compare/feature%2Fa%20b...x%3Fy%23z%25"
+	if p := last.URL.EscapedPath(); p != want {
+		t.Errorf("request path = %q, want %q", p, want)
+	}
+	if last.URL.RawQuery != "" || last.URL.Fragment != "" {
+		t.Errorf("ref leaked into query/fragment: %q", last.URL.String())
 	}
 }
