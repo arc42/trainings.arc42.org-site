@@ -103,7 +103,7 @@ func (s *Server) confirm(w http.ResponseWriter, r *http.Request, c token.Claims,
 	k, rec := s.confirmation(ctx, c, via)
 	m, err := mail.Confirmed(c, k)
 	if err == nil {
-		err = s.send(ctx, send.Message{To: s.d.Cfg.BackofficeTo, ReplyTo: c.Email, Subject: m.Subject, Text: m.Text, CustomID: c.ID})
+		err = s.send(ctx, send.Message{To: s.d.Cfg.BackofficeTo, ReplyTo: c.Email, Subject: m.Subject, Text: m.Text, HTML: m.HTML, CustomID: c.ID})
 	}
 	if err != nil {
 		s.d.Log.Printf("confirm %s: mail failed: %v", c.ID, err)

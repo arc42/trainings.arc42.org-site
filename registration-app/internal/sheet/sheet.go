@@ -87,49 +87,20 @@ type row struct {
 	secretary string // the registrant's address, when they registered someone else
 }
 
-// Rows is the registration as sheet rows, one per participant.
-//
-// The registrant is the "Sekretariat" (someone registering for others: HR,
-// an assistant) exactly when a participant is someone else. Without any
-// participant block the registrant attends and is the one row. A
-// participant block that repeats the registrant (same name and no other
-// address, or the same address) is the registrant attending among others.
+// Rows is the registration as sheet rows, one per attendee
+// (intake.Registration.Attendees). The registrant is the "Sekretariat"
+// exactly when an attendee is someone else.
 func Rows(rec store.Record) [][]any {
-	g := rec.Reg
-	var rs []row
-	if len(g.Participants) == 0 {
-		rs = []row{{rec: rec, p: intake.Participant{Last: g.LastName, First: g.FirstName, Email: g.Email}}}
-	}
-	for _, p := range g.Participants {
-		if isRegistrant(g, p) {
-			if p.Email == "" {
-				p.Email = g.Email
-			}
-			rs = append(rs, row{rec: rec, p: p})
-		} else {
-			rs = append(rs, row{rec: rec, p: p, secretary: g.Email})
-		}
-	}
-	out := make([][]any, len(rs))
-	for i, r := range rs {
+	as := rec.Reg.Attendees()
+	out := make([][]any, len(as))
+	for i, a := range as {
+		r := row{rec: rec, p: a.Participant, secretary: a.Secretary}
 		out[i] = make([]any, len(columns))
 		for j, c := range columns {
 			out[i][j] = c.value(r)
 		}
 	}
 	return out
-}
-
-func isRegistrant(g intake.Registration, p intake.Participant) bool {
-	if p.Email != "" {
-		for _, e := range g.Emails {
-			if strings.EqualFold(e, p.Email) {
-				return true
-			}
-		}
-		return false
-	}
-	return strings.EqualFold(p.Last, g.LastName) && strings.EqualFold(p.First, g.FirstName)
 }
 
 // berlin is the back office's clock: "Datum der Anmeldung" is its date.

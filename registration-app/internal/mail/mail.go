@@ -26,17 +26,18 @@ import (
 //go:embed templates/*
 var files embed.FS
 
-var funcs = template.FuncMap{"indent": indent, "person": person, "inc": func(i int) int { return i + 1 }}
+var funcs = template.FuncMap{"indent": indent, "person": person, "lines": lines, "inc": func(i int) int { return i + 1 }}
 
 var (
 	textT = template.Must(template.New("").Funcs(funcs).ParseFS(files, "templates/*.txt"))
-	htmlT = htmltemplate.Must(htmltemplate.ParseFS(files, "templates/registrant.html"))
+	htmlT = htmltemplate.Must(htmltemplate.New("").Funcs(htmltemplate.FuncMap(funcs)).
+		ParseFS(files, "templates/registrant.html", "templates/confirmed.html"))
 )
 
 type Rendered struct {
 	Subject string
 	Text    string
-	HTML    string // empty for the back-office mails
+	HTML    string // empty for the summary, the alerts, and a BESTÄTIGT mail without its registration
 }
 
 // Facts are the course facts as the registrant sees them, already worded for
@@ -173,6 +174,34 @@ func Registrant(l string, facts *Facts, other bool, confirmURL, code string) (Re
 	return Rendered{Subject: subject, Text: t.String(), HTML: h.String()}, nil
 }
 
+// sheetColumns are the back office's per-date sheet, in its order, German in
+// both languages because the sheets are. The paste table in the BESTÄTIGT
+// mail has exactly these columns.
+var sheetColumns = []string{"Anrede", "Name", "Vorname", "Firma", "Rechnungsadresse", "email Teilnehmer"}
+
+var confirmedHTML = map[string]map[string]any{
+	"de": {
+		"ForSheet":     "Für die Termin-Tabelle",
+		"ForSheetHint": "Zeilen markieren, kopieren und in die Google-Tabelle des Termins einfügen (Spalte Anrede als Ziel). Die Spalten stehen in der Reihenfolge der Tabelle.",
+		"Details":      "Alle Angaben",
+		"LastName":     "Nachname", "FirstName": "Vorname", "Email": "E-Mail", "EmailBefore": "E-Mail vorher",
+		"Corrected": "(vom Anmeldenden korrigiert)", "Company": "Firma", "Participants": "Teilnehmende",
+		"NoEmail": "(ohne E-Mail)", "Registrant": "(anmeldende Person)", "Billing": "Rechnungsadresse",
+		"Comments": "Bemerkungen", "HeardVia": "Aufmerksam durch", "Language": "Sprache",
+		"Confirmed": "Bestätigt", "Hints": "Hinweise",
+	},
+	"en": {
+		"ForSheet":     "For the date's sheet",
+		"ForSheetHint": "Select the rows, copy them and paste them into the date's Google sheet (target: the Anrede column). The columns are in the sheet's order.",
+		"Details":      "All details",
+		"LastName":     "Last name", "FirstName": "First name", "Email": "E-mail", "EmailBefore": "E-mail before",
+		"Corrected": "(corrected by the registrant)", "Company": "Company", "Participants": "Participants",
+		"NoEmail": "(no e-mail)", "Registrant": "(registrant)", "Billing": "Billing address",
+		"Comments": "Comments", "HeardVia": "Heard via", "Language": "Language",
+		"Confirmed": "Confirmed", "Hints": "Notes",
+	},
+}
+
 // Confirmation is what the back office learns on confirmation. Reg is nil
 // when the store could not supply the registration; Missing says why.
 type Confirmation struct {
@@ -219,13 +248,32 @@ func Confirmed(c token.Claims, k Confirmation) (Rendered, error) {
 	data := map[string]any{
 		"ID": c.ID, "Code": c.Code, "LastName": c.LastName, "Email": c.Email,
 		"Reg": k.Reg, "Missing": k.Missing, "Facts": k.Facts, "Hints": worded,
-		"CorrectedFrom": k.CorrectedFrom, "At": when,
+		"CorrectedFrom": k.CorrectedFrom, "At": when, "Lang": l,
+	}
+	if k.Reg != nil {
+		data["Attendees"] = k.Reg.Attendees()
 	}
 	var t bytes.Buffer
 	if err := textT.ExecuteTemplate(&t, "confirmed_"+l+".txt", data); err != nil {
 		return Rendered{}, err
 	}
-	return Rendered{Subject: backofficeSubject(l, c.ID, c.Code, status), Text: t.String()}, nil
+	r := Rendered{Subject: backofficeSubject(l, c.ID, c.Code, status), Text: t.String()}
+	// Without the registration there is nothing to paste; the short text
+	// mail says where the details are.
+	if k.Reg != nil {
+		hl := map[string]any{"Heading": map[string]string{"de": "Anmeldung ", "en": "Registration "}[l] + c.ID + " (" + status + ")",
+			"Columns": sheetColumns}
+		for key, v := range confirmedHTML[l] {
+			hl[key] = v
+		}
+		data["T"] = hl
+		var h bytes.Buffer
+		if err := htmlT.ExecuteTemplate(&h, "confirmed.html", data); err != nil {
+			return Rendered{}, err
+		}
+		r.HTML = h.String()
+	}
+	return r, nil
 }
 
 // The subject is the one the BESTÄTIGT mail had in the two-mail flow, so
@@ -249,6 +297,15 @@ func person(p intake.Participant) string {
 		s = strings.TrimSpace(s + " <" + p.Email + ">")
 	}
 	return s
+}
+
+// lines splits a multi-line value for the HTML part, where each line is
+// escaped on its own and joined with <br>. Blank values give no lines.
+func lines(s string) []string {
+	if strings.TrimSpace(s) == "" {
+		return nil
+	}
+	return strings.Split(strings.ReplaceAll(strings.TrimRight(s, "\r\n"), "\r\n", "\n"), "\n")
 }
 
 func indent(s string) string {

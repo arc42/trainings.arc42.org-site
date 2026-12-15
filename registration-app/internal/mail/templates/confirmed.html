@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+{{- /* The HTML part of the BESTÄTIGT/CONFIRMED mail; the text part says the
+same. Rendered only when the store supplied the registration. The first
+table is for pasting: its columns are the back office's per-date Google
+Sheets, in their order (Anrede, Name, Vorname, Firma, Rechnungsadresse,
+email Teilnehmer). A copied HTML table pastes into Sheets cell by cell, and a
+<br> inside a cell stays a line break inside that cell, which tab-separated
+plain text cannot promise across mail clients. */ -}}
+<html lang="{{.Lang}}"><head><meta charset="utf-8"><title>{{.T.Heading}}</title></head>
+<body style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#222;max-width:820px">
+<h2 style="font-size:19px;margin:0 0 6px">{{.T.Heading}}</h2>
+<p style="margin:0 0 22px;color:#444"><strong>{{.Code}}</strong>{{with .Facts}}<br>{{.Title}}, {{.Dates}}, {{.Where}}{{end}}</p>
+{{- if .Hints}}
+<h3 style="font-size:16px;margin:0 0 6px">{{.T.Hints}}</h3>
+<ul style="margin:0 0 24px;padding-left:20px">
+{{- range .Hints}}
+<li style="margin:0 0 4px">{{.}}</li>
+{{- end}}
+</ul>
+{{- end}}
+
+<h3 style="font-size:16px;margin:0 0 4px">{{.T.ForSheet}}</h3>
+<p style="margin:0 0 10px;font-size:13px;color:#555">{{.T.ForSheetHint}}</p>
+<table style="border-collapse:collapse;font-size:14px;margin:0 0 28px">
+<tr>{{range .T.Columns}}<th style="text-align:left;vertical-align:top;padding:6px 14px 6px 0;border-bottom:1px solid #bbb;color:#555;font-weight:normal">{{.}}</th>{{end}}</tr>
+{{- range .Attendees}}
+<tr>
+<td style="vertical-align:top;padding:8px 14px 8px 0;border-bottom:1px solid #eee">{{.Salutation}}</td>
+<td style="vertical-align:top;padding:8px 14px 8px 0;border-bottom:1px solid #eee">{{.Last}}</td>
+<td style="vertical-align:top;padding:8px 14px 8px 0;border-bottom:1px solid #eee">{{.First}}</td>
+<td style="vertical-align:top;padding:8px 14px 8px 0;border-bottom:1px solid #eee">{{$.Reg.Company}}</td>
+<td style="vertical-align:top;padding:8px 14px 8px 0;border-bottom:1px solid #eee">{{range $j, $l := lines $.Reg.Billing}}{{if $j}}<br>{{end}}{{$l}}{{end}}</td>
+<td style="vertical-align:top;padding:8px 14px 8px 0;border-bottom:1px solid #eee">{{.Email}}</td>
+</tr>
+{{- end}}
+</table>
+
+<h3 style="font-size:16px;margin:0 0 8px">{{.T.Details}}</h3>
+<table style="border-collapse:collapse;font-size:14px;margin:0 0 22px">
+{{- with .Reg}}
+<tr><td style="vertical-align:top;padding:5px 18px 5px 0;color:#555">{{$.T.LastName}}</td><td style="padding:5px 0">{{.LastName}}</td></tr>
+<tr><td style="vertical-align:top;padding:5px 18px 5px 0;color:#555">{{$.T.FirstName}}</td><td style="padding:5px 0">{{.FirstName}}</td></tr>
+<tr><td style="vertical-align:top;padding:5px 18px 5px 0;color:#555">{{$.T.Email}}</td><td style="padding:5px 0">{{.Email}}</td></tr>
+{{- with $.CorrectedFrom}}
+<tr><td style="vertical-align:top;padding:5px 18px 5px 0;color:#555">{{$.T.EmailBefore}}</td><td style="padding:5px 0">{{.}} {{$.T.Corrected}}</td></tr>
+{{- end}}
+<tr><td style="vertical-align:top;padding:5px 18px 5px 0;color:#555">{{$.T.Company}}</td><td style="padding:5px 0">{{.Company}}</td></tr>
+<tr><td style="vertical-align:top;padding:14px 18px 5px 0;color:#555">{{$.T.Participants}}</td><td style="padding:14px 0 5px">
+{{- range $i, $a := $.Attendees}}{{if $i}}<br>{{end}}{{inc $i}}. {{person $a.Participant}}{{if not $a.Email}} {{$.T.NoEmail}}{{end}}{{if not $a.Secretary}} {{$.T.Registrant}}{{end}}{{end}}</td></tr>
+<tr><td style="vertical-align:top;padding:14px 18px 5px 0;color:#555">{{$.T.Billing}}</td><td style="padding:14px 0 5px">{{range $j, $l := lines .Billing}}{{if $j}}<br>{{end}}{{$l}}{{else}}-{{end}}</td></tr>
+<tr><td style="vertical-align:top;padding:14px 18px 5px 0;color:#555">{{$.T.Comments}}</td><td style="padding:14px 0 5px">{{range $j, $l := lines .Comments}}{{if $j}}<br>{{end}}{{$l}}{{else}}-{{end}}</td></tr>
+{{- if or .HeardVia .HeardViaDetail}}
+<tr><td style="vertical-align:top;padding:14px 18px 5px 0;color:#555">{{$.T.HeardVia}}</td><td style="padding:14px 0 5px">{{.HeardVia}}{{with .HeardViaDetail}} ({{.}}){{end}}</td></tr>
+{{- end}}
+<tr><td style="vertical-align:top;padding:14px 18px 2px 0;color:#888;font-size:13px">{{$.T.Language}}</td><td style="padding:14px 0 2px;color:#888;font-size:13px">{{.Lang}}</td></tr>
+<tr><td style="vertical-align:top;padding:2px 18px 2px 0;color:#888;font-size:13px">via</td><td style="padding:2px 0;color:#888;font-size:13px">{{.Via}}</td></tr>
+<tr><td style="vertical-align:top;padding:2px 18px 2px 0;color:#888;font-size:13px">form_source</td><td style="padding:2px 0;color:#888;font-size:13px">{{.FormSource}}</td></tr>
+{{- end}}
+<tr><td style="vertical-align:top;padding:2px 18px 2px 0;color:#888;font-size:13px">{{$.T.Confirmed}}</td><td style="padding:2px 0;color:#888;font-size:13px">{{.At}}</td></tr>
+</table>
+</body></html>
