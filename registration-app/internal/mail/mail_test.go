@@ -82,6 +82,7 @@ func TestConfirmedMails(t *testing.T) {
 			t.Fatal(err)
 		}
 		golden(t, "confirmed_"+l+".txt", full.Subject+"\n\n"+full.Text)
+		golden(t, "confirmed_"+l+".html", full.HTML)
 		want := map[string]string{"de": "[trainings.arc42.org] ANMELDUNG R-7F3KQ 26-12 MSA (BESTÄTIGT)",
 			"en": "[trainings.arc42.org] REGISTRATION R-7F3KQ 26-12 MSA (CONFIRMED)"}[l]
 		if full.Subject != want {
@@ -91,6 +92,9 @@ func TestConfirmedMails(t *testing.T) {
 			short, err := Confirmed(c, Confirmation{Missing: missing, Facts: FactsFor(dez, l), At: at, Via: "link"})
 			if err != nil {
 				t.Fatal(err)
+			}
+			if short.HTML != "" {
+				t.Errorf("%s/%s: HTML part without a registration: there is nothing to paste", missing, l)
 			}
 			golden(t, "confirmed_"+missing+"_"+l+".txt", short.Subject+"\n\n"+short.Text)
 		}
@@ -315,5 +319,44 @@ func TestSheetAlertMails(t *testing.T) {
 			t.Errorf("%s: em-dash in a user-visible mail", name)
 		}
 		golden(t, name, r.Subject+"\n\n"+r.Text)
+	}
+}
+
+// The bug this guards: a registrant who attends (no participant block, or a
+// block that repeats them without an address) was listed without an address
+// in the BESTÄTIGT mail while the sheet had it. Mail and sheet share
+// intake.Registration.Attendees now; this pins the mail side.
+func TestConfirmedMailGivesEveryAttendeesAddress(t *testing.T) {
+	alone := intake.Registration{ID: "R-1", Lang: "de", LastName: "Müller", FirstName: "Anna",
+		Email: "anna@example.org", Emails: []string{"anna@example.org"}, Billing: "Firma X\nStraße 1", Company: "Firma X"}
+	among := alone
+	among.Participants = []intake.Participant{{Salutation: "Frau", Last: "Müller", First: "Anna"}, {Last: "Lang", First: "Tim", Email: "tim@example.org"}}
+	for name, reg := range map[string]intake.Registration{"alone": alone, "among": among} {
+		r, err := Confirmed(token.Claims{ID: reg.ID, Lang: "de"}, Confirmation{Reg: &reg})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(r.Text, "Anna Müller <anna@example.org> (anmeldende Person)") {
+			t.Errorf("%s: text part lacks the registrant's address:\n%s", name, r.Text)
+		}
+		if !strings.Contains(r.HTML, "<td style=\"vertical-align:top;padding:8px 14px 8px 0;border-bottom:1px solid #eee\">anna@example.org</td>") {
+			t.Errorf("%s: paste table lacks the registrant's address:\n%s", name, r.HTML)
+		}
+	}
+}
+
+// The HTML part carries text a stranger typed; html/template must escape it.
+func TestConfirmedHTMLEscapes(t *testing.T) {
+	reg := intake.Registration{ID: "R-1", Lang: "en", LastName: "<b>x</b>", Email: "a@example.org",
+		Emails: []string{"a@example.org"}, Billing: "<script>alert(1)</script>\nLine 2"}
+	r, err := Confirmed(token.Claims{ID: reg.ID, Lang: "en"}, Confirmation{Reg: &reg})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(r.HTML, "<script>") || strings.Contains(r.HTML, "<b>x") {
+		t.Errorf("unescaped input in the HTML part:\n%s", r.HTML)
+	}
+	if !strings.Contains(r.HTML, "&lt;/script&gt;<br>Line 2") {
+		t.Errorf("billing lines not joined with <br>:\n%s", r.HTML)
 	}
 }

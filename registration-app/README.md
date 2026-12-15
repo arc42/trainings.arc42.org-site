@@ -11,6 +11,13 @@ many wrong codes each got, so a registration confirms exactly once. Every
 Monday the back office gets a summary of the week's attempts: confirmed,
 open and dropped; after it, what is final is deleted.
 
+The BESTÄTIGT mail has an HTML part that opens with a paste table: one row
+per attendee, columns Anrede, Name, Vorname, Firma, Rechnungsadresse, email
+Teilnehmer, the order of the back office's per-date sheets. Copied from the
+mail it pastes into Google Sheets cell by cell. Who attends, and at which
+address, comes from `intake.Registration.Attendees`, which the sheet rows
+use too, so mail and sheet cannot disagree.
+
 Design: [spec](../docs/superpowers/specs/2026-09-25-registration-service-design.md),
 the confirm-gated flow since Oct 2026:
 [spec](../docs/superpowers/specs/2026-10-25-confirm-gated-registration-design.md),

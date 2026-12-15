@@ -4,21 +4,25 @@ Course:                   {{.Code}}
 {{- with .Facts}}
                           {{.Title}}, {{.Dates}}, {{.Where}}{{end}}
 {{- with .Reg}}
+
 Last name:                {{.LastName}}
 First name:               {{.FirstName}}
 E-mail:                   {{.Email}}
 {{- with $.CorrectedFrom}}
 E-mail before:            {{.}} (corrected by the registrant){{end}}
 Company:                  {{.Company}}
+
 Participants:
-{{- range $i, $p := .Participants}}
-  {{inc $i}}. {{person $p}}{{else}}
-  - (none given: the registrant attends){{end}}
+{{- range $i, $a := $.Attendees}}
+  {{inc $i}}. {{person $a.Participant}}{{if not $a.Email}} (no e-mail){{end}}{{if not $a.Secretary}} (registrant){{end}}{{end}}
+
 Billing address:
 {{indent .Billing}}
+
 Comments:
 {{indent .Comments}}
 {{- if or .HeardVia .HeardViaDetail}}
+
 Heard via:                {{.HeardVia}}{{with .HeardViaDetail}} ({{.}}){{end}}{{end}}
 
 Language:                 {{.Lang}}

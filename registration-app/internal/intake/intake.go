@@ -298,6 +298,54 @@ func (c *Checker) Check(ctx context.Context, in Input) Decision {
 	return d
 }
 
+// Attendee is one person who attends, with the address the back office
+// writes to. Secretary is the registrant's address when the registrant
+// registered someone else (HR, an assistant), and empty when the registrant
+// is the one attending.
+type Attendee struct {
+	Participant
+	Secretary string
+}
+
+// Attendees is who attends, in the order of the form. The sheet rows and the
+// BESTÄTIGT mail both come from it, so the two cannot disagree on who
+// attends or at which address (they did: the mail showed no address for a
+// registrant who attended, the sheet showed theirs).
+//
+// Without any participant block the registrant attends and is the one
+// attendee. A participant block that repeats the registrant (same name and
+// no other address, or the same address) is the registrant attending among
+// others, and gets the registrant's address when it has none.
+func (r Registration) Attendees() []Attendee {
+	if len(r.Participants) == 0 {
+		return []Attendee{{Participant: Participant{Last: r.LastName, First: r.FirstName, Email: r.Email}}}
+	}
+	out := make([]Attendee, 0, len(r.Participants))
+	for _, p := range r.Participants {
+		if r.isRegistrant(p) {
+			if p.Email == "" {
+				p.Email = r.Email
+			}
+			out = append(out, Attendee{Participant: p})
+		} else {
+			out = append(out, Attendee{Participant: p, Secretary: r.Email})
+		}
+	}
+	return out
+}
+
+func (r Registration) isRegistrant(p Participant) bool {
+	if p.Email != "" {
+		for _, e := range r.Emails {
+			if strings.EqualFold(e, p.Email) {
+				return true
+			}
+		}
+		return false
+	}
+	return strings.EqualFold(p.Last, r.LastName) && strings.EqualFold(p.First, r.FirstName)
+}
+
 // names are every name field: the registrant's and each participant's.
 func (r Registration) names() []string {
 	ns := []string{r.LastName, r.FirstName}

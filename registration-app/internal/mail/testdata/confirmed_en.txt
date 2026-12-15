@@ -4,20 +4,25 @@ Registration R-7F3KQ (CONFIRMED)
 
 Course:                   26-12 MSA
                           Mastering Software Architectures, December 1-4, 2026, München
+
 Last name:                Müller
 First name:               Anna
 E-mail:                   anna@example.org
 E-mail before:            anna@exmaple.org (corrected by the registrant)
 Company:                  Firma X
+
 Participants:
   1. Frau Eva Meier <eva@example.org>
-  2. Tim Lang
+  2. Tim Lang (no e-mail)
+
 Billing address:
   Firma X
   Straße 1
   12345 Ort
+
 Comments:
   -
+
 Heard via:                Buch (arc42 by Example)
 
 Language:                 en
