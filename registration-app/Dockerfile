@@ -6,7 +6,12 @@ FROM golang:1.23-alpine AS build
 WORKDIR /src
 COPY go.mod ./
 COPY . .
-RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/registration .
+# Stamped into internal/build, because fly's context has no .git to read it from.
+ARG GIT_SHA=""
+ARG BUILD_TIME=""
+RUN CGO_ENABLED=0 go build -trimpath \
+    -ldflags="-s -w -X arc42-registration/internal/build.commit=${GIT_SHA} -X arc42-registration/internal/build.stamped=${BUILD_TIME}" \
+    -o /out/registration .
 
 FROM scratch
 COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
